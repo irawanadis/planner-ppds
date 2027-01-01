@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planner PPDS</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com; object-src 'none'; base-uri 'none'">
+<meta name="description" content="Planner harian PPDS: tugas, jadwal stase, dan catatan.">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Ikon: Ionicons 7.4.0 (MIT) -->
+<svg hidden aria-hidden="true">
+<symbol id="i-today" viewBox="0 0 512 512"><path d="M416 64h-16V48.45c0-8.61-6.62-16-15.23-16.43A16 16 0 00368 48v16H144V48.45c0-8.61-6.62-16-15.23-16.43A16 16 0 00112 48v16H96a64 64 0 00-64 64v12a4 4 0 004 4h440a4 4 0 004-4v-12a64 64 0 00-64-64zM477 176H35a3 3 0 00-3 3v237a64 64 0 0064 64h320a64 64 0 0064-64V179a3 3 0 00-3-3zM224 307.43A28.57 28.57 0 01195.43 336h-70.86A28.57 28.57 0 0196 307.43v-70.86A28.57 28.57 0 01124.57 208h70.86A28.57 28.57 0 01224 236.57z"/></symbol>
+<symbol id="i-today-outline" viewBox="0 0 512 512"><rect fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" x="48" y="80" width="416" height="384" rx="48"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" stroke-linecap="round" d="M128 48v32M384 48v32"/><rect fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" stroke-linecap="round" x="112" y="224" width="96" height="96" rx="13"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" stroke-linecap="round" d="M464 160H48"/></symbol>
+<symbol id="i-checkmark-circle" viewBox="0 0 512 512"><path d="M256 48C141.31 48 48 141.31 48 256s93.31 208 208 208 208-93.31 208-208S370.69 48 256 48zm108.25 138.29l-134.4 160a16 16 0 01-12 5.71h-.27a16 16 0 01-11.89-5.3l-57.6-64a16 16 0 1123.78-21.4l45.29 50.32 122.59-145.91a16 16 0 0124.5 20.58z"/></symbol>
+<symbol id="i-checkmark-circle-outline" viewBox="0 0 512 512"><path d="M448 256c0-106-86-192-192-192S64 150 64 256s86 192 192 192 192-86 192-192z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M352 176L217.6 336 160 272"/></symbol>
+<symbol id="i-ellipse-outline" viewBox="0 0 512 512"><circle cx="256" cy="256" r="192" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 512 512"><path d="M480 128a64 64 0 00-64-64h-16V48.45c0-8.61-6.62-16-15.23-16.43A16 16 0 00368 48v16H144V48.45c0-8.61-6.62-16-15.23-16.43A16 16 0 00112 48v16H96a64 64 0 00-64 64v12a4 4 0 004 4h440a4 4 0 004-4zM32 416a64 64 0 0064 64h320a64 64 0 0064-64V179a3 3 0 00-3-3H35a3 3 0 00-3 3zm344-208a24 24 0 11-24 24 24 24 0 0124-24zm0 80a24 24 0 11-24 24 24 24 0 0124-24zm-80-80a24 24 0 11-24 24 24 24 0 0124-24zm0 80a24 24 0 11-24 24 24 24 0 0124-24zm0 80a24 24 0 11-24 24 24 24 0 0124-24zm-80-80a24 24 0 11-24 24 24 24 0 0124-24zm0 80a24 24 0 11-24 24 24 24 0 0124-24zm-80-80a24 24 0 11-24 24 24 24 0 0124-24zm0 80a24 24 0 11-24 24 24 24 0 0124-24z"/></symbol>
+<symbol id="i-calendar-outline" viewBox="0 0 512 512"><rect fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" x="48" y="80" width="416" height="384" rx="48"/><circle cx="296" cy="232" r="24"/><circle cx="376" cy="232" r="24"/><circle cx="296" cy="312" r="24"/><circle cx="376" cy="312" r="24"/><circle cx="136" cy="312" r="24"/><circle cx="216" cy="312" r="24"/><circle cx="136" cy="392" r="24"/><circle cx="216" cy="392" r="24"/><circle cx="296" cy="392" r="24"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" stroke-linecap="round" d="M128 48v32M384 48v32"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32" d="M464 160H48"/></symbol>
+<symbol id="i-document-text" viewBox="0 0 512 512"><path d="M428 224H288a48 48 0 01-48-48V36a4 4 0 00-4-4h-92a64 64 0 00-64 64v320a64 64 0 0064 64h224a64 64 0 0064-64V228a4 4 0 00-4-4zm-92 160H176a16 16 0 010-32h160a16 16 0 010 32zm0-80H176a16 16 0 010-32h160a16 16 0 010 32z"/><path d="M419.22 188.59L275.41 44.78a2 2 0 00-3.41 1.41V176a16 16 0 0016 16h129.81a2 2 0 001.41-3.41z"/></symbol>
+<symbol id="i-document-text-outline" viewBox="0 0 512 512"><path d="M416 221.25V416a48 48 0 01-48 48H144a48 48 0 01-48-48V96a48 48 0 0148-48h98.75a32 32 0 0122.62 9.37l141.26 141.26a32 32 0 019.37 22.62z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32"/><path d="M256 56v120a32 32 0 0032 32h120M176 288h160M176 368h160" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></symbol>
+<symbol id="i-add" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M256 112v288M400 256H112"/></symbol>
+<symbol id="i-chevron-forward" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/></symbol>
+<symbol id="i-notifications" viewBox="0 0 512 512"><path d="M440.08 341.31c-1.66-2-3.29-4-4.89-5.93-22-26.61-35.31-42.67-35.31-118 0-39-9.33-71-27.72-95-13.56-17.73-31.89-31.18-56.05-41.12a3 3 0 01-.82-.67C306.6 51.49 282.82 32 256 32s-50.59 19.49-59.28 48.56a3.13 3.13 0 01-.81.65c-56.38 23.21-83.78 67.74-83.78 136.14 0 75.36-13.29 91.42-35.31 118-1.6 1.93-3.23 3.89-4.89 5.93a35.16 35.16 0 00-4.65 37.62c6.17 13 19.32 21.07 34.33 21.07H410.5c14.94 0 28-8.06 34.19-21a35.17 35.17 0 00-4.61-37.66zM256 480a80.06 80.06 0 0070.44-42.13 4 4 0 00-3.54-5.87H189.12a4 4 0 00-3.55 5.87A80.06 80.06 0 00256 480z"/></symbol>
+<symbol id="i-notifications-off-outline" viewBox="0 0 512 512"><path d="M128.51 204.59q-.37 6.15-.37 12.76C128.14 304 110 320 84.33 351.43 73.69 364.45 83 384 101.62 384H320M414.5 335.3c-18.48-23.45-30.62-47.05-30.62-118 0-79.3-40.52-107.57-73.88-121.3-4.43-1.82-8.6-6-9.95-10.55C294.21 65.54 277.82 48 256 48s-38.2 17.55-44 37.47c-1.35 4.6-5.52 8.71-10 10.53a149.57 149.57 0 00-18 8.79M320 384v16a64 64 0 01-128 0v-16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32" d="M448 448L64 64"/></symbol>
+<symbol id="i-trash" viewBox="0 0 512 512"><path d="M296 64h-80a7.91 7.91 0 00-8 8v24h96V72a7.91 7.91 0 00-8-8z" fill="none"/><path d="M432 96h-96V72a40 40 0 00-40-40h-80a40 40 0 00-40 40v24H80a16 16 0 000 32h17l19 304.92c1.42 26.85 22 47.08 48 47.08h184c26.13 0 46.3-19.78 48-47l19-305h17a16 16 0 000-32zM192.57 416H192a16 16 0 01-16-15.43l-8-224a16 16 0 1132-1.14l8 224A16 16 0 01192.57 416zM272 400a16 16 0 01-32 0V176a16 16 0 0132 0zm32-304h-96V72a7.91 7.91 0 018-8h80a7.91 7.91 0 018 8zm32 304.57A16 16 0 01320 416h-.58A16 16 0 01304 399.43l8-224a16 16 0 1132 1.14z"/></symbol>
+<symbol id="i-search" viewBox="0 0 512 512"><path d="M456.69 421.39L362.6 327.3a173.81 173.81 0 0034.84-104.58C397.44 126.38 319.06 48 222.72 48S48 126.38 48 222.72s78.38 174.72 174.72 174.72A173.81 173.81 0 00327.3 362.6l94.09 94.09a25 25 0 0035.3-35.3zM97.92 222.72a124.8 124.8 0 11124.8 124.8 124.95 124.95 0 01-124.8-124.8z"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 512 512"><path d="M320 146s24.36-12-64-12a160 160 0 10160 160" fill="none" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M256 58l80 80-80 80"/></symbol></svg>
+<div id="app">
+<main>
+<section class="view" id="v-hari" aria-labelledby="t-hari"><div class="nav"><b aria-hidden="true">Hari ini</b></div><div class="wrap">
+<h1 id="t-hari"></h1><div id="warn"></div><div id="card"></div><div id="l-hari"></div>
+<h2><label for="today">Catatan hari ini</label></h2><textarea id="today" disabled placeholder="Tulis singkat, tanpa nama atau nomor rekam medis pasien"></textarea><p class="foot" id="saved" role="status"></p></div></section>
+<section class="view" id="v-tugas" aria-labelledby="t-tugas" hidden><div class="nav"><b aria-hidden="true">Tugas</b></div><div class="wrap">
+<h1 id="t-tugas">Tugas</h1><div class="seg" id="filter" role="group" aria-label="Saring tugas"></div><div id="l-tugas"></div></div></section>
+<section class="view" id="v-jadwal" aria-labelledby="t-jadwal" hidden><div class="nav"><b aria-hidden="true">Jadwal</b><button id="reload" aria-label="Muat ulang Google Calendar"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-refresh"/></svg></button></div><div class="wrap">
+<h1 id="t-jadwal">Jadwal</h1><div id="l-jadwal"></div></div></section>
+<section class="view" id="v-catatan" aria-labelledby="t-catatan" hidden><div class="nav"><b aria-hidden="true">Catatan</b></div><div class="wrap">
+<h1 id="t-catatan">Catatan</h1><div class="search"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Cari catatan" aria-label="Cari catatan" autocomplete="off"></div><div id="l-catatan"></div></div></section>
+</main>
+<div id="toast" role="status"><span></span><button hidden>Urungkan</button></div>
+<nav class="tabs" aria-label="Menu utama"><div>
+<button data-tab="hari"><span class="off"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-today-outline"/></svg></span><span class="on"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-today"/></svg></span>Hari ini</button>
+<button data-tab="tugas"><span class="off"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-checkmark-circle-outline"/></svg></span><span class="on"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-checkmark-circle"/></svg></span>Tugas</button>
+<button id="add" aria-label="Tambah"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-add"/></svg></button>
+<button data-tab="jadwal"><span class="off"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-calendar-outline"/></svg></span><span class="on"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-calendar"/></svg></span>Jadwal</button>
+<button data-tab="catatan"><span class="off"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-document-text-outline"/></svg></span><span class="on"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-document-text"/></svg></span>Catatan</button>
+</div></nav>
+</div>
+
+<dialog id="sheet" aria-labelledby="s-title"><div class="grab"><div class="bar"><button type="button" id="s-cancel">Batal</button><span id="s-title"></span><button type="submit" form="form" id="s-save">Simpan</button></div></div>
+<form class="form" id="form" novalidate>
+<div class="seg" id="kind" role="group" aria-label="Jenis isi"></div>
+<div id="g-task">
+<div class="grp"><input id="t-title" placeholder="Apa yang harus dikerjakan?" aria-label="Apa yang harus dikerjakan?" autocomplete="off" maxlength="200"></div>
+<div class="grp"><div class="f"><label for="t-date">Tenggat</label><input id="t-date" type="date"></div><div class="f"><label for="t-time">Jam (boleh kosong)</label><input id="t-time" type="time"></div></div>
+<div class="grp"><div class="f"><label for="t-remind">Ingatkan</label><select id="t-remind"><option value="none">Tidak</option><option value="0">Saat tenggat</option><option value="60">1 jam sebelumnya</option><option value="180">3 jam sebelumnya</option><option value="1440">1 hari sebelumnya</option></select></div></div>
+<p class="foot">Pengingat dipasang di Google Calendar. Tenggat tanpa jam dihitung pukul 07.00.</p></div>
+<div id="g-event">
+<div class="grp"><input id="e-title" placeholder="Nama kegiatan" aria-label="Nama kegiatan" autocomplete="off" maxlength="200"></div>
+<div class="grp"><div class="f"><label for="e-type">Jenis</label><select id="e-type"><option>Stase</option><option>Substase</option><option>Kegiatan</option><option>Acara</option></select></div><div class="f"><label for="e-maybe">Belum pasti</label><input id="e-maybe" type="checkbox" role="switch"></div></div>
+<div class="grp"><div class="f"><label for="e-all">Seharian</label><input id="e-all" type="checkbox" role="switch"></div><div class="f"><label for="e-date">Mulai</label><input id="e-date" type="date"></div><div class="f" data-time><label for="e-time">Jam mulai</label><input id="e-time" type="time"></div><div class="f"><label for="e-end">Selesai</label><input id="e-end" type="date"></div><div class="f" data-time><label for="e-etime">Jam selesai</label><input id="e-etime" type="time"></div></div>
+<p class="foot">Simpan juga mengubah Google Calendar Anda.</p></div>
+<div id="g-note"><div class="grp"><div class="f"><label for="n-date">Tanggal</label><input id="n-date" type="date"></div></div>
+<div class="grp"><textarea id="ntext" aria-label="Isi catatan" placeholder="Tulis catatan"></textarea></div><p class="foot">Jangan tulis nama atau nomor rekam medis pasien.</p></div>
+<p class="err" id="s-err" role="alert"></p>
+<div class="grp" id="g-del"><button type="button" class="kill" id="s-del"></button></div>
+</form></dialog>
+<dialog id="ask" aria-labelledby="ask-t"><div><p id="ask-t"></p><button id="ask-yes"></button></div><button id="ask-no">Batal</button></dialog>
+
+<script src="config.js"></script>
+<script src="google.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
