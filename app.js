@@ -164,6 +164,35 @@ const start = async () => {
 };
 const startCal = async () => { mcp = await claude.use('mcp'); loadCal(); loadFiles(); };
 
+/* ---------- Impor tugas: { "tugas": [{ id, title, date, time, kind, remind }] } ---------- */
+const readTasks = (text) => {
+  let list; try { const d = JSON.parse(text); list = Array.isArray(d) ? d : d.tugas; } catch { throw 'Berkas ini bukan JSON yang utuh.'; }
+  if (!Array.isArray(list) || !list.length) throw 'Tidak ada daftar tugas di berkas ini.';
+  if (list.length > 500) throw 'Paling banyak 500 tugas dalam satu berkas.';
+  const out = list.map((x, i) => {
+    const t = { id: x?.id, title: typeof x?.title === 'string' ? x.title.trim() : '', date: x?.date, time: x?.time || '', kind: x?.kind || 'ppds', remind: String(x?.remind ?? 'none') };
+    const bad = !/^[\w-]{1,80}$/.test(t.id) ? 'id' : !t.title || t.title.length > 200 ? 'title' : !/^\d{4}-\d\d-\d\d$/.test(t.date) || iso(dt(t.date)) !== t.date ? 'date' : t.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time) ? 'time'
+      : !['ppds', 'pribadi'].includes(t.kind) ? 'kind' : !['none', '0', '60', '180', '1440'].includes(t.remind) ? 'remind' : '';
+    if (bad) throw `Tugas nomor ${i + 1}: isian "${bad}" tidak sesuai. Belum ada yang diimpor.`;
+    return { ...t, done: false, doneAt: '', eventId: '', synced: '' };
+  });
+  return [...new Map(out.map((t) => [t.id, t])).values()];
+};
+const importTasks = async (file) => {
+  try {
+    const all = readTasks(await file.text());
+    // Samakan dengan Google Drive dulu, supaya tugas yang sudah dicentang di perangkat lain tidak tertimpa.
+    if (!(await C.sync())) throw 'Data belum tersinkron dengan Google Drive. Periksa koneksi, lalu coba lagi.';
+    const add = all.filter((t) => !S.tasks.some((x) => x.id === t.id)), skip = all.length - add.length;
+    if (!add.length) return toast('Semua tugas di berkas ini sudah ada di planner.');
+    if (!(await ask(`${add.length} tugas akan ditambahkan, ${short(add.reduce((m, t) => t.date < m ? t.date : m, '9999-12-31'))} sampai ${short(add.reduce((m, t) => t.date > m ? t.date : m, ''))}.` + (skip ? ` ${skip} tugas yang sudah ada tidak diubah.` : ''), 'Tambahkan'))) return;
+    for (const t of add) await saveTask(t);
+    toast(add.length + ' tugas ditambahkan', () => add.forEach((t) => dropTask(S.tasks.find((x) => x.id === t.id) || t).catch((e) => toast(fail(e)))));
+  } catch (e) { toast(typeof e === 'string' ? e : fail(e)); }
+};
+$('impor').oncancel = () => { picking = 0; };
+$('impor').onchange = () => { picking = 0; const f = $('impor').files[0]; $('impor').value = ''; if (f) importTasks(f); };
+
 /* ---------- Ikon sesuai isi: aturan pertama yang cocok dipakai ---------- */
 const rules = (list) => list.map(([re, icon, color = '']) => [new RegExp('\\b(?:' + re + ')', 'i'), icon, color]);
 const TOPIC = rules([
@@ -394,7 +423,7 @@ document.querySelector('main').addEventListener('click', (e) => {
   ({ toggle: () => t && toggle(t), task: () => t && openTask(t), deltask: () => t && removeTask(t), event: () => { const v = S.events.find((x) => x.id === id); v && openEvent(v); },
     note: () => openSheet('catatan', { id, text: noteOf(id) }, { 'n-date': id, ntext: noteOf(id) }), tojadwal: () => { location.hash = HASH.jadwal; }, past: () => { S.past = !S.past; render(); },
     login: () => { flush(); C.login(); }, logout: async () => { if (await ask('Isi planner di perangkat ini dihapus. Salinannya tetap ada di Google Drive Anda.', 'Keluar')) { await flush(); if (!(await C.logout())) toast('Belum bisa keluar, karena data belum tersinkron. Periksa koneksi.'); } },
-    fold: () => { S.open ||= new Set(); S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); }, pick: () => pick(id), files: () => loadFiles(), delfile: () => { const f = S.files.find((x) => x.id === id); f && removeFile(f); },
+    fold: () => { S.open ||= new Set(); S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); }, pick: () => pick(id), impor: () => { if (!C.valid(6e4)) { flush(); return C.login(); } picking = Date.now(); $('impor').click(); }, files: () => loadFiles(), delfile: () => { const f = S.files.find((x) => x.id === id); f && removeFile(f); },
     reload: () => loadCal(), retry: async () => { if (await loadCal()) pending().forEach((t) => sync(t)); else toast(calMsg(S.cal)); } })[b.dataset.do]?.();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); return; } render(); if (!cur && !uploading() && Date.now() - picking > 3e5 && C.renew()) return; if (mcp && Date.now() - S.calAt > 3e5) loadCal(); });

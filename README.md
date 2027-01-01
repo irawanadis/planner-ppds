@@ -23,6 +23,16 @@ Lakukan dengan akun Google yang kalendernya dipakai.
 5. Pada **Authorized redirect URIs**, isi persis `https://irawanadis.github.io/planner-ppds/`, termasuk garis miring di akhir.
 6. Salin Client ID yang berakhiran `.apps.googleusercontent.com` ke `config.js`. Client ID bukan rahasia. Client secret tidak dipakai, jadi jangan dimasukkan ke sini.
 
+## Impor tugas
+
+Di tab Tugas, tekan **Impor tugas dari berkas JSON**. Tugas dengan `id` yang sudah ada tidak diubah.
+
+```json
+{"tugas": [{"id": "contoh-01", "title": "Isi logbook", "date": "2027-01-05", "time": "15:00", "kind": "ppds", "remind": "60"}]}
+```
+
+`time` boleh kosong. `kind` berisi `ppds` atau `pribadi`. `remind` berisi `none` atau jumlah menit sebelum tenggat: `0`, `60`, `180`, `1440`.
+
 ## Memasang di HP
 
 Buka alamat aplikasi di Safari, tekan Bagikan, lalu Tambah ke Layar Utama. Di Android, pakai menu Chrome, lalu Tambahkan ke layar utama.

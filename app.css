@@ -64,7 +64,7 @@ h2.late{color:var(--red)}
 .ev .body{padding:0}
 .tile{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;color:#fff;background:linear-gradient(#9d63bd,#643488);transition:transform .2s var(--spring)}
 .tile svg{width:19px;height:19px}
-.main .tile{margin-right:10px}
+.main .tile{margin-right:10px}.main .body{padding-right:12px}
 .done .tile{opacity:.45}
 .tile.jantung{background:linear-gradient(#e2607f,#a92a5b)}
 .tile.paru{background:linear-gradient(#35a596,#14695f)}

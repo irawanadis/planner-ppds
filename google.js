@@ -121,7 +121,7 @@ setInterval(() => { if (!document.hidden && valid()) sync(); }, 6e4);
 window.claude = {
   use: async (n) => ({ db, mcp, user: { id: async () => 'me' } })[n] || null,
   hot: { snapshot: (f) => { draft = f; }, ready: (f) => f(back) },
-  login: () => { loginError = ''; login(); }, renew, files, valid, cache: LS,
+  login: () => { loginError = ''; login(); }, renew, files, sync, valid, cache: LS,
   onStatus: (f) => { status = f; if (valid()) sync(); },
   logout: async () => { if (!(await sync())) return false; for (const k of ['token', 'known', 'email', 'docs', 'events', 'auth', 'files', 'bahan']) LS.del(k); location.replace(HERE); return true; }
 };

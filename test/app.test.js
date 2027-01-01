@@ -87,6 +87,19 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
     g.failPut = true; await unggah('Umum', [pdf('Gagal.pdf')]); a.match(await text(p, '#l-bahan'), /Gagal\.pdf.*Google sedang tidak menjawab/); a.equal(await p.$('progress'), null);
     console.log('bahan stase: lolos'); })();
 
+  const impor = (async () => { const g = google(), p = await device(g), T = (id, x) => ({ id, title: 'Tugas ' + id, date: '2027-01-06', time: '', kind: 'ppds', remind: 'none', ...x });
+    const buka = async (isi) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-do=impor]')]); await c.setFiles({ name: 't.json', mimeType: 'application/json', buffer: Buffer.from(typeof isi === 'string' ? isi : JSON.stringify(isi)) }); await W(p, 700); };
+    const jumlah = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('planner.docs') || '{}')).filter((x) => x.d?.title).length);
+    await p.click('#card [data-do=login]'); await W(p, 800); await p.click('[data-tab=tugas]'); await W(p, 300);
+    for (const [isi, pesan] of [['{rusak', /bukan JSON/], [{ tugas: [] }, /Tidak ada daftar/], [{ tugas: [T('a'), T('b', { date: '2027-02-30' })] }, /nomor 2.*"date"/], [{ tugas: [T('a', { remind: '5' })] }, /"remind"/], [{ tugas: [T('a/b')] }, /"id"/]]) { await buka(isi); a.match(await text(p, '#toast'), pesan); a.equal(await jumlah(), 0); }
+    await buka({ tugas: [T('a'), T('b', { title: '<b>x</b>', time: '10:00', remind: '60', date: '2027-01-08' })] }); a.match(await text(p, '#ask-t'), /^2 tugas akan ditambahkan, 6 Jan sampai 8 Jan\.$/); await p.click('#ask-yes'); await W(p, 900);
+    a.equal(await jumlah(), 2); a.match(await text(p, '#l-tugas'), /Tugas a.*<b>x<\/b>/); a.equal(g.events.filter((e) => e.summary.startsWith('Tenggat')).length, 1);
+    await p.click('#l-tugas [aria-label="Tandai selesai: Tugas a"]'); await W(p, 500);
+    await buka({ tugas: [T('a'), T('c')] }); a.match(await text(p, '#ask-t'), /^1 tugas.*1 tugas yang sudah ada tidak diubah/); await p.click('#ask-yes'); await W(p, 700); a.equal(await jumlah(), 3); a(await p.$('[aria-label="Batalkan selesai: Tugas a"]'));
+    await p.click('#toast button'); await W(p, 500); a.equal(await jumlah(), 2);
+    if (process.env.BERKAS) { await buka(fs.readFileSync(process.env.BERKAS, 'utf8')); console.log(await text(p, '#ask-t')); await p.click('#ask-yes'); await W(p, 1500); console.log('isi planner:', await jumlah()); await p.evaluate(() => document.querySelector('#toast').classList.remove('show')); await W(p, 500); await p.screenshot({ path: process.env.POTRET }); }
+    console.log('impor tugas: lolos'); })();
+
   const other = (async () => { const g = google(), p = await device(g, { extraHTTPHeaders: { 'x-no-id': '1' } }); a.match(await text(p, '#card'), /belum diatur/);
     const h = google(), q = await device(h); h.fail = [403, 'accessNotConfigured']; await q.click('#card [data-do=login]'); await W(q, 1000); a.match(await text(q, '#card'), /belum aktif/); a.match(await text(q, '#warn'), /belum tersinkron/);
     // berkas Drive rusak tidak ditimpa
@@ -94,5 +107,5 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
     // token dari alamat yang tidak diminta ditolak
     const z = await device(google()); await z.goto(URL0 + '#access_token=x&expires_in=3600&state=palsu'); await z.reload(); await W(z, 400); a.equal(await z.evaluate(() => localStorage.getItem('planner.token')), null);
     console.log('kondisi gagal: lolos'); })();
-  await Promise.all([main, bahan, other]); a.deepEqual(errs, []); await b.close(); server.close(); console.log('semua lolos');
+  await Promise.all([main, bahan, impor, other]); a.deepEqual(errs, []); await b.close(); server.close(); console.log('semua lolos');
 })().catch((e) => { console.error(e); process.exit(1); });
