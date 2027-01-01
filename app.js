@@ -278,8 +278,8 @@ const render = () => {
   paint($('card'), card);
 
   const evToday = evs.filter((e) => e.date <= T && e.end >= T && e.type !== 'Stase' && e.type !== 'Substase');
-  const dayHtml = group('Terlewat', open.filter(late).map(taskRow), 'late') + group('Hari ini', open.filter((t) => t.date === T).map(taskRow)) + group('Jadwal hari ini', evToday.map((e) => evRow(e, true))) + group('Tenggat berikutnya', open.filter(soon).map(taskRow));
-  paint($('l-hari'), dayHtml || (S.db === 'ok' ? `<h2>Hari ini</h2><p class="empty">${S.tasks.length ? 'Tidak ada tenggat sampai seminggu ke depan.' : 'Belum ada tugas. Tekan + untuk menambah tenggat pertama.'}</p>` : S.db === 'wait' ? '<h2>Hari ini</h2><p class="empty">Memuat tugas…</p>' : ''));
+  const dayHtml = group('Terlewat', open.filter(late).map(taskRow), 'late') + group('Hari ini', open.filter((t) => t.date === T).map(taskRow)) + group('Jadwal hari ini', evToday.map((e) => evRow(e, true)));
+  paint($('l-hari'), dayHtml || (S.db === 'ok' ? `<h2>Hari ini</h2><p class="empty">${S.tasks.length ? 'Tidak ada tenggat hari ini.' : 'Belum ada tugas. Tekan + untuk menambah tenggat pertama.'}</p>` : S.db === 'wait' ? '<h2>Hari ini</h2><p class="empty">Memuat tugas…</p>' : ''));
 
   const pick = (t) => S.filter === 'semua' || t.kind === S.filter, F = open.filter(pick);
   const done = tasks.filter((t) => t.done && pick(t)).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt))).slice(0, 30);

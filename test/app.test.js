@@ -59,7 +59,7 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
     await q.click('#l-hari [aria-label="Tandai selesai: Isi logbook"]'); await W(q, 2400); a.equal(g.events.filter((e) => e.summary.startsWith('Tenggat')).length, 0);
     await p.reload(); await W(p, 800); a(!/Isi logbook/.test(await text(p, '#l-hari')));
     // hapus di satu perangkat tidak muncul lagi dari perangkat lain
-    await add(p, 'Sementara', '2027-01-06'); await W(p, 1800); await q.reload(); await W(q, 800); a.match(await text(q, '#l-hari'), /Sementara/);
+    await add(p, 'Besok saja', '2027-01-06'); a(!/Besok saja/.test(await text(p, '#l-hari'))); await add(p, 'Sementara', '2027-01-05'); await W(p, 1800); await q.reload(); await W(q, 800); a.match(await text(q, '#l-hari'), /Sementara/);
     await q.click('#l-hari >> text=Sementara'); await W(q, 400); await q.click('#s-del'); await W(q, 2400); await p.reload(); await W(p, 800); a(!/Sementara/.test(await text(p, '#l-hari')));
     // ubah jadwal
     await p.click('[data-tab=jadwal]'); await W(p, 300); await p.click('#l-jadwal >> text=Pulmonologi'); await W(p, 400); await p.fill('#e-end', '2027-01-16'); await p.click('#s-save'); await W(p);
