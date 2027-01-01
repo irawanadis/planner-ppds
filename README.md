@@ -36,4 +36,4 @@ Buka alamat aplikasi di Safari, tekan Bagikan, lalu Tambah ke Layar Utama. Di An
 
 Uji: `npm i --no-save playwright && npx playwright install chromium && node test/app.test.js`
 
-Ikon berasal dari [Ionicons](https://ionic.io/ionicons) (lisensi MIT).
+Tampilannya mengikuti [Modul Tahap 2](https://github.com/irawanadis/modul-tahap-2). Ikon berasal dari [Ionicons](https://ionic.io/ionicons) (lisensi MIT). Huruf: Schibsted Grotesk dan Inter (SIL OFL 1.1, lisensinya di `fonts/`).

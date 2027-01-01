@@ -1,7 +1,7 @@
 // Jalankan: npm i --no-save playwright && node test/app.test.js
 // Google ditiru seluruhnya, jadi uji ini tidak menyentuh kalender atau Drive asli.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('assert');
-const ROOT = path.join(__dirname, '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const ROOT = path.join(__dirname, '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const day = (id, summary, x, y) => ({ id, summary, description: 'Status: Terjadwal\nKode: ' + id, start: { date: x }, end: { date: y }, organizer: { self: true }, eventType: 'default', status: 'confirmed' });
 
 const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '2027-01-04', '2027-02-15'), day('a2', 'Substase: Pulmonologi', '2027-01-04', '2027-01-16')], file: null, logins: [], calls: [], bodies: [], deny: false, n: 0 };
@@ -41,6 +41,7 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
 
   const main = (async () => { const g = google(), p = await device(g);
     a.match(await text(p, '#card'), /Masuk dengan Google/); a.equal(g.logins.length, 0);
+    await p.click('#theme'); a.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark'); await p.reload(); await W(p, 300); a.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await add(p, 'Isi logbook', '2027-01-05', '15:00'); a.match(await text(p, '#l-hari'), /Isi logbook/); // bisa dipakai sebelum masuk
     await p.click('#card [data-do=login]'); await W(p, 1000);
     a.equal(g.logins[0].redirect_uri, URL0); a.equal(g.logins[0].response_type, 'token'); a.equal(g.logins[0].prompt, undefined); a(!p.url().includes('access_token'));

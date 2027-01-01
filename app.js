@@ -146,8 +146,10 @@ const group = (name, rows, cls) => rows.length ? `<section data-k="g-${name}"><h
 const evRow = (e, noWhen) => { const now = e.date <= today() && e.end >= today(), n = gap(e.date, e.end) + 1;
   const when = (e.date === e.end ? short(e.date) : (e.date.slice(0, 7) === e.end.slice(0, 7) ? dt(e.date).getDate() : short(e.date)) + ' – ' + short(e.end));
   const time = e.all ? '' : jam(e.time) + (e.date === e.end ? '–' + jam(e.etime) : '');
-  const meta = [e.type, time || (n === 1 ? '' : n % 7 ? n + ' hari' : n / 7 + ' minggu'), now && !noWhen ? 'Sekarang' : '', e.maybe ? e.status : ''].filter(Boolean).join(' · ');
-  return `<button class="ev ${e.type === 'Stase' ? 'stase' : ''}" data-k="${esc(e.id)}" data-do="event" data-id="${esc(e.id)}">${noWhen ? '' : `<span class="when">${esc(when)}</span>`}<span class="body"><span class="ttl">${esc(e.title)}</span><span class="sub ${now || e.maybe ? 'hot' : ''}">${esc(meta)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`; };
+  const meta = [noWhen ? e.type : when, time || (n === 1 ? '' : n % 7 ? n + ' hari' : n / 7 + ' minggu'), now && !noWhen ? 'Sekarang' : '', e.maybe ? e.status : ''].filter(Boolean).join(' · ');
+  return `<button class="ev" data-k="${esc(e.id)}" data-do="event" data-id="${esc(e.id)}">${tile(e.type.toLowerCase(), TILE[e.type] || TILE.Acara)}<span class="body"><span class="ttl">${esc(e.title)}</span><span class="sub ${now || e.maybe ? 'hot' : ''}">${esc(meta)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`; };
+const TILE = { Stase: 'medkit-outline', Substase: 'pulse-outline', Kegiatan: 'people-outline', Acara: 'calendar-outline' };
+const tile = (cls, icon) => `<span class="tile ${cls}" aria-hidden="true">${ico(icon)}</span>`;
 const box = (msg, btn, act) => `<div class="note"><p>${esc(msg)}</p>${btn ? `<button data-do="${act}">${btn}</button>` : ''}</div>`;
 const calOk = () => ['ok', 'stale', 'old'].includes(S.cal);
 const calBox = () => S.cal === 'wait' ? '<p class="empty">Memuat Google Calendar…</p>' : ['ok', 'stale'].includes(S.cal) ? '' : box(calMsg(S.cal), needLogin(S.cal) ? 'Masuk dengan Google' : S.cal === 'setup' || S.calErr === 'setup' ? '' : 'Coba lagi', needLogin(S.cal) ? 'login' : 'reload');
@@ -180,7 +182,7 @@ const render = () => {
   let card = calBox();
   if (calOk()) {
     const len = st && gap(st.date, st.end) + 1, day = st && gap(st.date, T) + 1;
-    card += st || nx ? `<button class="stase-card" data-do="tojadwal">${st ? `<span class="top"><span class="name">${esc(st.title)}</span><span>Hari ${day} dari ${len}</span></span><span class="track"><span style="width:${day / len * 100}%"></span></span>` : '<span class="name">Belum ada stase berjalan</span>'}<span class="info">${sub ? esc(sub.title) + ' sampai ' + short(sub.end) + '<br>' : ''}${nextLine}</span></button>` : '<p class="empty">Belum ada stase di Google Calendar. Tekan + lalu pilih Jadwal.</p>';
+    card += st || nx ? `<button class="stase-card" data-do="tojadwal"><span class="txt">${st ? `<span class="name">${esc(st.title)}</span><span class="day">Hari ${day} dari ${len}</span>` : '<span class="name">Belum ada stase berjalan</span>'}<span class="info">${sub ? esc(sub.title) + ' sampai ' + short(sub.end) + '<br>' : ''}${nextLine}</span></span>${st ? `<span class="ring" aria-hidden="true"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32"/><circle class="arc" cx="38" cy="38" r="32" pathLength="100" stroke-dasharray="${day / len * 100} 100"/></svg>${Math.round(day / len * 100)}%</span>` : ''}</button>` : '<p class="empty">Belum ada stase di Google Calendar. Tekan + lalu pilih Jadwal.</p>';
   }
   paint($('card'), card);
 
@@ -199,14 +201,14 @@ const render = () => {
     const stases = evs.filter((e) => e.type === 'Stase'), old = evs.filter((e) => e.end < T).length, months = new Map();
     for (const e of evs) { if (!S.past && e.end < T) continue; const k = BLN[+e.date.slice(5, 7) - 1] + (e.date.slice(0, 4) === T.slice(0, 4) ? '' : ' ' + e.date.slice(0, 4)); months.set(k, [...(months.get(k) || []), evRow(e)]); }
     j += (stases.length ? `<div class="strip" role="img" aria-label="Urutan stase">${stases.map((e) => `<span class="${e === st ? 'now' : e.maybe ? 'maybe' : ''} ${e.end < T ? 'past' : ''}" style="flex:${gap(e.date, e.end) + 1} 1 0"></span>`).join('')}</div><div class="ends"><span>${short(stases[0].date)}</span><span>${stases.some((e) => e.maybe) ? 'Warna pucat: belum pasti' : ''}</span><span>${short(stases[stases.length - 1].end)}</span></div>` : '')
-      + [...months].map(([k, v]) => group(k, v)).join('') + (months.size ? '' : '<p class="empty">Tidak ada jadwal mendatang. Tekan + untuk menambah.</p>')
+      + '<div class="cols">' + [...months].map(([k, v]) => group(k, v)).join('') + '</div>' + (months.size ? '' : '<p class="empty">Tidak ada jadwal mendatang. Tekan + untuk menambah.</p>')
       + (old ? `<button class="link" data-do="past">${S.past ? 'Sembunyikan yang sudah lewat' : 'Tampilkan yang sudah lewat (' + old + ')'}</button>` : '')
       + `<p class="foot">Dari Google Calendar, diperbarui ${iso(new Date(S.calAt)) === T ? '' : short(iso(new Date(S.calAt))) + ', '}${jam(hm(new Date(S.calAt)))}.</p>` + (C.valid() ? '<button class="link" data-do="logout">Keluar dari Google</button>' : '');
   }
   paint($('l-jadwal'), j);
 
   const q = $('q').value.trim().toLowerCase(), N = S.notes.filter((n) => String(n.text).toLowerCase().includes(q)).sort((a, b) => b.id.localeCompare(a.id));
-  paint($('l-catatan'), N.length ? `<div class="list">${N.map((n) => `<button class="ev" data-k="${esc(n.id)}" data-do="note" data-id="${esc(n.id)}"><span class="body"><span class="sub">${esc(long(n.id))}</span><span class="ttl">${esc(n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`).join('')}</div>` : S.db === 'wait' ? '<p class="empty">Memuat catatan…</p>' : S.db === 'ok' ? `<p class="empty">${q ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Tulis di Hari ini atau tekan +.'}</p>` : '');
+  paint($('l-catatan'), N.length ? `<div class="list">${N.map((n) => `<button class="ev" data-k="${esc(n.id)}" data-do="note" data-id="${esc(n.id)}">${tile('catatan', 'document-text-outline')}<span class="body"><span class="ttl">${esc(long(n.id))}</span><span class="sub">${esc(n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`).join('')}</div>` : S.db === 'wait' ? '<p class="empty">Memuat catatan…</p>' : S.db === 'ok' ? `<p class="empty">${q ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Tulis di Hari ini atau tekan +.'}</p>` : '');
 
   const ta = $('today'); ta.disabled = S.db !== 'ok';
   if (S.db === 'ok' && !noteTimer && document.activeElement !== ta) { noteDay = T; if (ta.value !== noteOf(T)) ta.value = noteOf(T); }
@@ -221,7 +223,7 @@ $('today').addEventListener('blur', () => { flush(); render(); });
 
 /* ---------- Kontrol bersegmen ---------- */
 const seg = (el, opts, val, pick) => {
-  if (!el.firstChild) { el.innerHTML = '<i></i>' + opts.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join(''); el.firstChild.style.width = `calc((100% - 4px) / ${opts.length})`; el.onclick = (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.v); }; }
+  if (!el.firstChild) { el.innerHTML = '<i></i>' + opts.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join(''); el.firstChild.style.width = `calc((100% - 6px) / ${opts.length})`; el.onclick = (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.v); }; }
   el.firstChild.style.transform = `translateX(${opts.findIndex((o) => o[0] === val) * 100}%)`;
   for (const b of el.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === val);
 };
