@@ -165,6 +165,7 @@ dialog.out::backdrop{opacity:0}
 #ask div{background:var(--card);border-radius:16px;overflow:hidden;text-align:center}
 #ask p{padding:16px;font-size:15px;color:var(--dim)}
 #ask button{width:100%;min-height:56px;text-align:center;font-size:19px;color:var(--red);border-top:1px solid var(--line)}
+#ask .ok{color:var(--tint)}
 #ask button+*,#ask>button{border:0}
 #ask>button{background:var(--card);border-radius:16px;margin-top:8px;color:var(--tint);font-weight:600}
 #toast{position:absolute;z-index:6;left:16px;right:16px;bottom:calc(74px + var(--bottom));max-width:520px;margin:auto;display:flex;align-items:center;gap:10px;background:light-dark(#271438,#442d55);color:#fff;border-radius:16px;padding:2px 6px 2px 14px;min-height:46px;font-size:14.5px;transition:transform .45s var(--spring),opacity .25s;transform:translateY(160px);opacity:0;visibility:hidden}
@@ -175,5 +176,13 @@ dialog.out::backdrop{opacity:0}
 @media(prefers-color-scheme:dark){:root:not([data-theme]) #theme .moon{display:none}:root:not([data-theme]) #theme .sun{display:block}}
 @media(min-width:860px){body{font-size:16px}.band{padding:calc(84px + var(--top)) 0 24px;background-position:0 0,100% 100%}h1{font-size:42px}.band p{font-size:15px}h2{font-size:18px}
 .two{display:grid;grid-template:auto 1fr/3fr 2fr;gap:0 24px;align-items:start}#l-hari{grid-area:1/1/3/2}#l-hari>:first-child h2,#l-hari>h2:first-child{padding-top:0}
-.cols{columns:2;column-gap:24px}.cols>section{break-inside:avoid}}
+.cols{columns:2;column-gap:24px}.cols>*{break-inside:avoid}.cols>.empty{column-span:all}
+/* Di layar lebar, lembar isian menjadi jendela di tengah. */
+#app.back{transform:none;border-radius:0}
+#sheet,#ask{inset:0;margin:auto;height:fit-content;animation:zoom .25s var(--spring);transition:transform .2s,opacity .2s}
+#sheet{max-width:560px;max-height:calc(100% - 64px);border-radius:20px}
+#ask{max-width:400px;padding:0}
+#sheet.out,#ask.out{transform:scale(.96)!important;opacity:0}
+.grab{cursor:default}.grab::before{display:none}.form{padding-bottom:20px}#ntext{min-height:200px}}
+@keyframes zoom{from{transform:scale(.96);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,::before,::backdrop{animation:none!important;transition:none!important}#app.back{transform:none}}

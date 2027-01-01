@@ -185,7 +185,7 @@ const importTasks = async (file) => {
     if (!(await C.sync())) throw 'Data belum tersinkron dengan Google Drive. Periksa koneksi, lalu coba lagi.';
     const add = all.filter((t) => !S.tasks.some((x) => x.id === t.id)), skip = all.length - add.length;
     if (!add.length) return toast('Semua tugas di berkas ini sudah ada di planner.');
-    if (!(await ask(`${add.length} tugas akan ditambahkan, ${short(add.reduce((m, t) => t.date < m ? t.date : m, '9999-12-31'))} sampai ${short(add.reduce((m, t) => t.date > m ? t.date : m, ''))}.` + (skip ? ` ${skip} tugas yang sudah ada tidak diubah.` : ''), 'Tambahkan'))) return;
+    if (!(await ask(`${add.length} tugas akan ditambahkan, ${short(add.reduce((m, t) => t.date < m ? t.date : m, '9999-12-31'))} sampai ${short(add.reduce((m, t) => t.date > m ? t.date : m, ''))}.` + (skip ? ` ${skip} tugas yang sudah ada tidak diubah.` : ''), 'Tambahkan', true))) return;
     for (const t of add) await saveTask(t);
     toast(add.length + ' tugas ditambahkan', () => add.forEach((t) => dropTask(S.tasks.find((x) => x.id === t.id) || t).catch((e) => toast(fail(e)))));
   } catch (e) { toast(typeof e === 'string' ? e : fail(e)); }
@@ -204,7 +204,7 @@ const ACT = rules([
   ['uji latih|treadmill|6mwt|ergo', 'run', 'latihan'], ['jurnal|journal|artikel', 'article', 'ujian'], ['chief|ketua', 'user-star', 'latihan'], ['logbook|log book', 'notebook', 'paru'], ['laporan|resume|status pasien', 'report-medical', 'jantung'], ['slide|ppt|presentasi|referat|kasus', 'presentation', 'latihan'],
   ['ujian|osce|kuis|pre-?test|post-?test|tentir', 'school', 'ujian'], ['belajar|baca|buku|materi|modul', 'books', 'ujian'], ['tesis|proposal|penelitian|riset', 'flask', 'paru'], ['jaga', 'moon-stars'], ['piket', 'id-badge-2', 'paru'], ['visite|ronde|bangsal', 'stethoscope', 'paru'],
   ['rapat|meeting|zoom|kuliah|webinar|seminar', 'users', 'ujian'], ['str\\b|sip\\b|sertifikat|ijazah|surat|dokumen|administrasi|daftar', 'certificate', 'latihan'], ['bayar|ukt\\b|transfer|tagihan|cicil|pajak', 'cash', 'paru'], ['belanja|beli', 'shopping-cart', 'latihan'], ['telepon|telp|hubungi|wa\\b', 'phone', 'paru'], ['email|kirim', 'send', 'ujian'],
-  ['ulang tahun|ultah', 'cake', 'jantung'], ['keluarga|istri|suami|ibu|ayah|nikah', 'heart', 'jantung'], ['anak', 'mood-kid', 'latihan'], ['mobil|motor|servis|bensin', 'car'], ['pulang|mudik|tiket|pesawat|kereta', 'plane', 'ujian'], ['olahraga|gym|lari|futsal|badminton|renang', 'barbell', 'latihan'], ['sholat|salat|ngaji|masjid|kajian', 'building-mosque', 'paru'],
+  ['ulang tahun|ultah', 'cake', 'jantung'], ['keluarga|istri|suami|ibu|ayah|nikah', 'heart', 'jantung'], ['anak', 'mood-kid', 'latihan'], ['mobil\\b|motor|servis|bensin', 'car'], ['pulang|mudik|tiket|pesawat|kereta', 'plane', 'ujian'], ['olahraga|gym|lari|futsal|badminton|renang', 'barbell', 'latihan'], ['sholat|salat|ngaji|masjid|kajian', 'building-mosque', 'paru'],
   ['obat|kontrol|vaksin|gigi', 'pill', 'jantung'], ['makan|masak', 'tools-kitchen-2', 'latihan'], ['rumah|kos\\b|listrik', 'home']]);
 const KIND = { Stase: ['building-hospital', ''], Substase: ['stethoscope', 'paru'], Kegiatan: ['clipboard-check', 'latihan'], Acara: ['calendar-event', 'ujian'], ppds: ['clipboard-text', ''], pribadi: ['user', 'jantung'], catatan: ['notes', 'jantung'] };
 const tile = (text, kind) => { const [, icon, color] = (/tase$/.test(kind) ? [...TOPIC, ...ACT] : [...ACT, ...TOPIC]).find(([re]) => re.test(text)) || [0, ...KIND[kind]]; return `<span class="tile ${color}" aria-hidden="true">${tico(icon)}</span>`; };
@@ -354,8 +354,8 @@ const closeSheet = () => { cur = null; $('app').classList.remove('back'); return
 const dirty = () => cur && JSON.stringify([cur.kind, grab()]) !== clean;
 const tryClose = async () => { if (!cur || cur.busy) return; if (!dirty() || (await ask('Perubahan belum disimpan.', 'Buang perubahan'))) closeSheet(); };
 const busy = (b) => { if (cur) cur.busy = b; $('s-save').disabled = b; $('s-save').textContent = b ? 'Menyimpan…' : 'Simpan'; $('s-del').disabled = b; };
-const ask = (text, yes) => new Promise((r) => { const d = $('ask'); $('ask-t').textContent = text; $('ask-yes').textContent = yes; const end = (v) => shut(d).then(() => r(v)); $('ask-yes').onclick = () => end(true); $('ask-no').onclick = () => end(false); d.oncancel = (e) => { e.preventDefault(); end(false); }; d.onclick = (e) => { if (e.target === d) end(false); }; d.showModal(); });
-$('s-cancel').onclick = tryClose; sheet.oncancel = (e) => { e.preventDefault(); tryClose(); }; sheet.onclick = (e) => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) tryClose(); };
+const ask = (text, yes, ok) => new Promise((r) => { const d = $('ask'); $('ask-t').textContent = text; $('ask-yes').textContent = yes; $('ask-yes').className = ok ? 'ok' : ''; const end = (v) => shut(d).then(() => r(v)); $('ask-yes').onclick = () => end(true); $('ask-no').onclick = () => end(false); d.oncancel = (e) => { e.preventDefault(); end(false); }; d.onclick = (e) => { if (e.target === d) end(false); }; d.showModal(); });
+$('s-cancel').onclick = tryClose; sheet.oncancel = (e) => { e.preventDefault(); tryClose(); }; sheet.onclick = (e) => { const r = sheet.getBoundingClientRect(); if (e.target === sheet && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) tryClose(); };
 { const g = sheet.querySelector('.grab'); let y0 = null, t0 = 0;
   g.onpointerdown = (e) => { if (e.target.closest('button')) return; y0 = e.clientY; t0 = e.timeStamp; g.setPointerCapture(e.pointerId); sheet.style.transition = 'none'; };
   g.onpointermove = (e) => { if (y0 !== null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; };
