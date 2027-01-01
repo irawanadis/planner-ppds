@@ -2,7 +2,7 @@
 {
 const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem('planner.' + k)); } catch { return null; } },
   set: (k, v) => localStorage.setItem('planner.' + k, JSON.stringify(v)), del: (k) => localStorage.removeItem('planner.' + k) };
-const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events', DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events', DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata', FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const HERE = location.origin + location.pathname.replace(/index\.html$/, '');
 const err = (code) => Object.assign(new Error(code), { code });
 
@@ -14,7 +14,7 @@ const login = (silent) => {
   const state = crypto.randomUUID();
   LS.set('auth', { state, silent: !!silent, hash: location.hash, draft: draft() });
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: PLANNER_CLIENT_ID, redirect_uri: HERE, response_type: 'token',
-    scope: CAL_SCOPE + ' ' + DRIVE_SCOPE, state, ...(silent && { prompt: 'none' }), ...(LS.get('email') && { login_hint: LS.get('email') }) }));
+    scope: [CAL_SCOPE, DRIVE_SCOPE, ...(!silent || LS.get('files') ? [FILE_SCOPE] : [])].join(' '), state, ...(silent && { prompt: 'none' }), ...(LS.get('email') && { login_hint: LS.get('email') }) }));
 };
 let back = {}, loginError = '';
 { const p = new URLSearchParams(location.hash.slice(1)), a = LS.get('auth');
@@ -25,7 +25,7 @@ let back = {}, loginError = '';
       back = a.draft || {};
       if (p.has('access_token')) {
         if (!(p.get('scope') || '').split(' ').includes(CAL_SCOPE)) loginError = 'scope';
-        else { LS.set('token', { v: p.get('access_token'), exp: Date.now() + Number(p.get('expires_in')) * 1000 }); LS.set('known', true); }
+        else { LS.set('token', { v: p.get('access_token'), exp: Date.now() + Number(p.get('expires_in')) * 1000 }); LS.set('known', true); LS.set('files', p.get('scope').split(' ').includes(FILE_SCOPE)); }
       } else { loginError = a.silent ? 'login' : 'denied'; LS.set('known', false); }
     }
   }
@@ -35,11 +35,11 @@ const renew = () => { if (PLANNER_CLIENT_ID && LS.get('known') && !valid(6e5) &&
 
 const api = async (url, opt = {}) => {
   const token = valid(); if (!token) throw err(!PLANNER_CLIENT_ID ? 'setup' : loginError || 'login');
-  let r; try { r = await fetch('https://www.googleapis.com/' + url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.body && { 'Content-Type': 'application/json' }) } }); } catch { throw err('offline'); }
+  let r; try { r = await fetch('https://www.googleapis.com/' + url, { ...opt, headers: { ...opt.headers, Authorization: 'Bearer ' + token, ...(opt.body && { 'Content-Type': 'application/json' }) } }); } catch { throw err('offline'); }
   if (r.ok) return r;
   if (r.status === 401) { LS.del('token'); throw err('login'); }
   const why = (await r.json().catch(() => null))?.error?.errors?.[0]?.reason || '';
-  throw err(r.status === 429 || /rateLimit/i.test(why) ? 'rate_limited' : why === 'accessNotConfigured' ? 'api_off' : /insufficient/i.test(why) ? 'scope' : r.status >= 500 ? 'server_unavailable' : r.status === 404 || r.status === 410 ? 'gone' : 'tool_error');
+  throw err(r.status === 429 || /rateLimit/i.test(why) ? 'rate_limited' : why === 'accessNotConfigured' ? 'api_off' : why === 'storageQuotaExceeded' ? 'drive_full' : /insufficient/i.test(why) ? 'scope' : r.status >= 500 ? 'server_unavailable' : r.status === 404 || r.status === 410 ? 'gone' : 'tool_error');
 };
 
 /* ---------- Google Calendar ---------- */
@@ -57,6 +57,31 @@ const TOOLS = {
   delete_event: async (i) => { try { await api(EV + '/' + encodeURIComponent(i.eventId), { method: 'DELETE' }); } catch (e) { if (e.code !== 'gone') throw e; } return {}; }
 };
 const mcp = { callTool: async (_, tool, input) => ({ payload: await TOOLS[tool](input) }) };
+
+/* ---------- Bahan stase: berkas di folder "Planner PPDS" pada Google Drive, satu subfolder per stase ---------- */
+const DIR = 'application/vnd.google-apps.folder', ROOT = 'Planner PPDS';
+let dirs = [];
+const files = {
+  allowed: () => !!LS.get('files'),
+  // Izin drive.file hanya memperlihatkan berkas yang dibuat lewat aplikasi ini.
+  list: async () => {
+    const all = []; let pageToken;
+    do { const p = await (await api('drive/v3/files?' + new URLSearchParams({ q: 'trashed=false', pageSize: 1000, orderBy: 'name_natural', fields: 'nextPageToken,files(id,name,mimeType,size,webViewLink,parents)', ...(pageToken && { pageToken }) }))).json();
+      all.push(...(p.files || [])); pageToken = p.nextPageToken; } while (pageToken);
+    dirs = all.filter((f) => f.mimeType === DIR);
+    return all.filter((f) => f.mimeType !== DIR).map((f) => ({ id: f.id, name: f.name, mime: f.mimeType || '', size: +f.size || 0, link: /^https:\/\//.test(f.webViewLink) ? f.webViewLink : '',
+      stase: dirs.find((d) => d.id === f.parents?.[0] && d.name !== ROOT)?.name || 'Umum' }));
+  },
+  upload: async (file, stase, progress) => {
+    const dir = async (name, parent) => { let d = dirs.find((x) => x.name === name && (!parent || x.parents?.[0] === parent));
+      if (!d) { d = await (await api('drive/v3/files?fields=id,name,parents', { method: 'POST', body: JSON.stringify({ name, mimeType: DIR, ...(parent && { parents: [parent] }) }) })).json(); dirs.push(d); } return d.id; };
+    const parent = await dir(stase, await dir(ROOT)), type = file.type || 'application/octet-stream';
+    const r = await api('upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: { 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': file.size }, body: JSON.stringify({ name: file.name, parents: [parent] }) });
+    await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('PUT', r.headers.get('Location')); x.setRequestHeader('Content-Type', type);
+      x.upload.onprogress = (e) => progress(e.loaded / (e.total || 1)); x.onload = () => x.status < 300 ? ok() : no(err(/storageQuota/.test(x.responseText) ? 'drive_full' : 'server_unavailable')); x.onerror = x.onabort = () => no(err('offline')); x.send(file); });
+  },
+  trash: (id) => api('drive/v3/files/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ trashed: true }) })
+};
 
 /* ---------- Data planner: localStorage dulu, lalu satu berkas di folder aplikasi Google Drive ---------- */
 // Bentuk: { "<koleksi>/<id>": { t: waktu ubah, d: isi, atau null bila dihapus } }. Ubahan terakhir per isi yang menang.
@@ -96,9 +121,9 @@ setInterval(() => { if (!document.hidden && valid()) sync(); }, 6e4);
 window.claude = {
   use: async (n) => ({ db, mcp, user: { id: async () => 'me' } })[n] || null,
   hot: { snapshot: (f) => { draft = f; }, ready: (f) => f(back) },
-  login: () => { loginError = ''; login(); }, renew, valid, cache: LS,
+  login: () => { loginError = ''; login(); }, renew, files, valid, cache: LS,
   onStatus: (f) => { status = f; if (valid()) sync(); },
-  logout: async () => { if (!(await sync())) return false; for (const k of ['token', 'known', 'email', 'docs', 'events', 'auth']) LS.del(k); location.replace(HERE); return true; }
+  logout: async () => { if (!(await sync())) return false; for (const k of ['token', 'known', 'email', 'docs', 'events', 'auth', 'files', 'bahan']) LS.del(k); location.replace(HERE); return true; }
 };
 renew();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

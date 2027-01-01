@@ -3,6 +3,7 @@ const C = window.claude;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const ico = (n) => `<svg viewBox="0 0 512 512" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const tico = (n) => `<svg class="t" viewBox="0 0 24 24" aria-hidden="true"><use href="#t-${n}"/></svg>`;
 const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const HR = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 const two = (n) => String(n).padStart(2, '0');
@@ -18,7 +19,7 @@ const jam = (t) => t.replace(':', '.');
 const rel = (s) => { const n = gap(today(), s); return n === 0 ? 'Hari ini' : n === 1 ? 'Besok' : n < 0 ? 'Terlewat ' + -n + ' hari' : n < 7 ? n + ' hari lagi, ' + long(s) : long(s); };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-const S = { tab: 'hari', drive: '', calErr: '', filter: 'semua', past: false, tasks: [], notes: [], events: [], db: 'wait', cal: 'wait', calAt: 0, popped: '' };
+const S = { tab: 'hari', drive: '', calErr: '', filter: 'semua', past: false, tasks: [], notes: [], events: [], db: 'wait', cal: 'wait', calAt: 0, popped: '', files: C.cache.get('bahan') || [], fs: 'wait', fAt: 0, up: [], open: null };
 let db, mcp, tasksCol, notesCol, loading = null;
 const mine = new Set(), syncing = new Set(), queues = {};
 // Satu tulisan pada satu waktu untuk tiap dokumen.
@@ -36,6 +37,7 @@ const CALERR = {
   api_off: 'Google Calendar API atau Google Drive API belum aktif di Google Cloud. Langkahnya ada di README.',
   rate_limited: 'Terlalu banyak permintaan ke Google. Tunggu sebentar.',
   server_unavailable: 'Google sedang tidak menjawab.',
+  drive_full: 'Penyimpanan Google Drive Anda penuh.',
   offline: 'Tidak ada koneksi internet.'
 };
 const calMsg = (c) => CALERR[c === 'old' ? S.calErr : c] || 'Google Calendar tidak bisa dihubungi.';
@@ -112,6 +114,30 @@ const sync = (t, gone) => queue('cal-' + t.id, async () => {
   } finally { syncing.delete(t.id); render(); }
 });
 
+/* ---------- Bahan stase di Google Drive ---------- */
+let picking = 0, pickFor = '', upQ = Promise.resolve();
+const uploading = () => S.up.some((u) => !u.err);
+const loadFiles = async () => {
+  if (!C.files.allowed()) { S.fs = 'izin'; return render(); }
+  try { S.files = await C.files.list(); S.fs = 'ok'; S.fAt = Date.now(); try { C.cache.set('bahan', S.files); } catch { /* Salinan daftar hanya untuk saat luring. */ } }
+  catch (e) { S.fs = e?.code || 'tool_error'; }
+  render();
+};
+const upload = (list, stase) => {
+  const jobs = list.map((file) => ({ id: crypto.randomUUID(), name: file.name, stase, pct: 0, err: '', file })); S.up = [...S.up.filter((u) => !u.err), ...jobs]; (S.open ||= new Set()).add(stase); render();
+  for (const u of jobs) upQ = upQ.then(async () => {
+    try { await C.files.upload(u.file, stase, (p) => { u.pct = Math.round(p * 100); const n = document.querySelector(`[data-up="${u.id}"]`); if (n) n.value = u.pct; });
+      S.up = S.up.filter((x) => x !== u); await loadFiles(); if (!uploading()) toast(S.up.length ? 'Sebagian berkas gagal diunggah' : 'Bahan tersimpan di Google Drive'); }
+    catch (e) { u.err = CALERR[e?.code] && !needLogin(e.code) ? CALERR[e.code] : needLogin(e?.code) ? 'Sesi Google habis. Masuk lagi, lalu unggah ulang.' : 'Gagal diunggah. Coba lagi.'; if (needLogin(e?.code)) S.fs = e.code; render(); }
+  });
+};
+const pick = (stase) => { if (!C.valid(6e4)) return C.login(); pickFor = stase; picking = Date.now(); $('pick').click(); };
+$('pick').oncancel = () => { picking = 0; };
+$('pick').onchange = () => { picking = 0; const l = [...$('pick').files]; $('pick').value = ''; if (l.length) upload(l, pickFor); };
+const removeFile = async (f) => { if (!(await ask(`"${f.name}" dipindahkan ke Sampah Google Drive.`, 'Hapus berkas'))) return;
+  try { await C.files.trash(f.id); S.files = S.files.filter((x) => x.id !== f.id); render(); toast('Berkas dihapus'); loadFiles(); } catch (e) { toast('Berkas belum terhapus. ' + (CALERR[e?.code] || 'Google Drive tidak bisa dihubungi.')); } };
+addEventListener('beforeunload', (e) => { if (uploading()) e.preventDefault(); });
+
 /* ---------- Data tersimpan ---------- */
 const saveTask = async (t) => { const { id, ...data } = t; await queue(id, () => tasksCol.doc(id).set(data)); sync(t); };
 const dropTask = async (t) => { await queue(t.id, () => tasksCol.doc(t.id).delete()); sync(t, true); };
@@ -136,23 +162,59 @@ const start = async () => {
   }, () => { clearTimeout(slow); S.db = 'lost'; render(); });
   listen(tasksCol, 'tasks'); listen(notesCol, 'notes');
 };
-const startCal = async () => { mcp = await claude.use('mcp'); loadCal(); };
+const startCal = async () => { mcp = await claude.use('mcp'); loadCal(); loadFiles(); };
+
+/* ---------- Ikon sesuai isi: aturan pertama yang cocok dipakai ---------- */
+const rules = (list) => list.map(([re, icon, color = '']) => [new RegExp('\\b(?:' + re + ')', 'i'), icon, color]);
+const TOPIC = rules([
+  ['belum ditentukan', 'help-circle'], ['ipd|penyakit dalam|interna', 'stethoscope', 'paru'], ['pulmo|paru|respir|spiro|ppok|asma|inhal|napas', 'lungs', 'paru'], ['kardio|cardio|jantung|chf|revask', 'heartbeat', 'jantung'],
+  ['reuma|artritis|arthritis|lupus|gout', 'hand-stop', 'jantung'], ['geriatri|lansia', 'old', 'latihan'], ['neuro|saraf|stroke|parkinson|tbi|otak', 'brain'], ['spinal|sci\\b|medula', 'wheelchair', 'ujian'], ['muskulo|ortop|tulang|osteo|sendi|fraktur', 'bone', 'latihan'],
+  ['pediatri|tumbuh kembang|cerebral palsy', 'horse-toy', 'latihan'], ['sport|cedera', 'ball-football', 'paru'], ['prostet|prostes|ortot|ortos|amput', 'shoe', 'latihan'], ['disfagia|menelan|wicara|afasia', 'message-language', 'ujian'], ['icu|kritis', 'activity', 'jantung'],
+  ['bedah|luka', 'bandage', 'jantung'], ['radiolog|usg|rontgen|mri', 'scan', 'ujian'], ['emg|elektro', 'bolt', 'latihan'], ['rbm|komunitas|puskesmas', 'building-community', 'paru'], ['onko|kanker|paliatif', 'ribbon-health', 'jantung'], ['poli|rawat jalan|rs', 'building-hospital', 'ujian']]);
+const ACT = rules([
+  ['uji latih|treadmill|6mwt|ergo', 'run', 'latihan'], ['jurnal|journal|artikel', 'article', 'ujian'], ['chief|ketua', 'user-star', 'latihan'], ['logbook|log book', 'notebook', 'paru'], ['laporan|resume|status pasien', 'report-medical', 'jantung'], ['slide|ppt|presentasi|referat|kasus', 'presentation', 'latihan'],
+  ['ujian|osce|kuis|pre-?test|post-?test|tentir', 'school', 'ujian'], ['belajar|baca|buku|materi|modul', 'books', 'ujian'], ['tesis|proposal|penelitian|riset', 'flask', 'paru'], ['jaga', 'moon-stars'], ['piket', 'id-badge-2', 'paru'], ['visite|ronde|bangsal', 'stethoscope', 'paru'],
+  ['rapat|meeting|zoom|kuliah|webinar|seminar', 'users', 'ujian'], ['str\\b|sip\\b|sertifikat|ijazah|surat|dokumen|administrasi|daftar', 'certificate', 'latihan'], ['bayar|ukt\\b|transfer|tagihan|cicil|pajak', 'cash', 'paru'], ['belanja|beli', 'shopping-cart', 'latihan'], ['telepon|telp|hubungi|wa\\b', 'phone', 'paru'], ['email|kirim', 'send', 'ujian'],
+  ['ulang tahun|ultah', 'cake', 'jantung'], ['keluarga|istri|suami|ibu|ayah|nikah', 'heart', 'jantung'], ['anak', 'mood-kid', 'latihan'], ['mobil|motor|servis|bensin', 'car'], ['pulang|mudik|tiket|pesawat|kereta', 'plane', 'ujian'], ['olahraga|gym|lari|futsal|badminton|renang', 'barbell', 'latihan'], ['sholat|salat|ngaji|masjid|kajian', 'building-mosque', 'paru'],
+  ['obat|kontrol|vaksin|gigi', 'pill', 'jantung'], ['makan|masak', 'tools-kitchen-2', 'latihan'], ['rumah|kos\\b|listrik', 'home']]);
+const KIND = { Stase: ['building-hospital', ''], Substase: ['stethoscope', 'paru'], Kegiatan: ['clipboard-check', 'latihan'], Acara: ['calendar-event', 'ujian'], ppds: ['clipboard-text', ''], pribadi: ['user', 'jantung'], catatan: ['notes', 'jantung'] };
+const tile = (text, kind) => { const [, icon, color] = (/tase$/.test(kind) ? [...TOPIC, ...ACT] : [...ACT, ...TOPIC]).find(([re]) => re.test(text)) || [0, ...KIND[kind]]; return `<span class="tile ${color}" aria-hidden="true">${tico(icon)}</span>`; };
+const FILE = [[/pdf/, 'file-type-pdf', 'jantung'], [/presentation|powerpoint/, 'presentation', 'latihan'], [/word|document/, 'file-text', 'ujian'], [/sheet|excel|csv/, 'table', 'paru'], [/^image/, 'photo', ''], [/^video/, 'video', ''], [/^audio/, 'microphone', 'jantung'], [/zip|rar|compressed/, 'file-zip', 'latihan'], [/./, 'file', 'ujian'], [/^$/, 'file', 'ujian']];
 
 /* ---------- Tampilan ---------- */
 const taskRow = (t) => { const late = !t.done && t.date < today(), bad = wants(t) && t.synced !== sig(t) && !syncing.has(t.id);
   const meta = [t.done ? 'Selesai' : rel(t.date) + (t.time ? ', ' + jam(t.time) : ''), t.kind === 'pribadi' ? 'Pribadi' : 'PPDS'].join(' · ');
-  return `<div class="row ${late ? 'late' : ''} ${t.done ? 'done' : ''}" data-k="${esc(t.id)}"><div class="main"><button class="tick ${S.popped === t.id ? 'pop' : ''}" data-do="toggle" data-id="${esc(t.id)}" aria-label="${t.done ? 'Batalkan selesai' : 'Tandai selesai'}: ${esc(t.title)}">${ico(t.done ? 'checkmark-circle' : 'ellipse-outline')}</button><button class="body" data-do="task" data-id="${esc(t.id)}"><span class="ttl">${esc(t.title)}</span><span class="sub">${esc(meta)}</span></button>${t.remind !== 'none' && !t.done && !late ? `<span class="end" role="img" aria-label="${bad ? 'Pengingat belum terpasang' : 'Pengingat aktif'}">${ico(bad ? 'notifications-off-outline' : 'notifications')}</span>` : ''}</div><button class="del" data-do="deltask" data-id="${esc(t.id)}" aria-label="Hapus: ${esc(t.title)}">${ico('trash')}Hapus</button></div>`; };
+  return `<div class="row ${late ? 'late' : ''} ${t.done ? 'done' : ''}" data-k="${esc(t.id)}"><div class="main"><button class="tick ${S.popped === t.id ? 'pop' : ''}" data-do="toggle" data-id="${esc(t.id)}" aria-label="${t.done ? 'Batalkan selesai' : 'Tandai selesai'}: ${esc(t.title)}">${ico(t.done ? 'checkmark-circle' : 'ellipse-outline')}</button>${tile(t.title, t.kind)}<button class="body" data-do="task" data-id="${esc(t.id)}"><span class="ttl">${esc(t.title)}</span><span class="sub">${esc(meta)}</span></button>${t.remind !== 'none' && !t.done && !late ? `<span class="end" role="img" aria-label="${bad ? 'Pengingat belum terpasang' : 'Pengingat aktif'}">${ico(bad ? 'notifications-off-outline' : 'notifications')}</span>` : ''}</div><button class="del" data-do="deltask" data-id="${esc(t.id)}" aria-label="Hapus: ${esc(t.title)}">${ico('trash')}Hapus</button></div>`; };
 const group = (name, rows, cls) => rows.length ? `<section data-k="g-${name}"><h2 class="${cls || ''}">${name}</h2><div class="list">${rows.join('')}</div></section>` : '';
 const evRow = (e, noWhen) => { const now = e.date <= today() && e.end >= today(), n = gap(e.date, e.end) + 1;
   const when = (e.date === e.end ? short(e.date) : (e.date.slice(0, 7) === e.end.slice(0, 7) ? dt(e.date).getDate() : short(e.date)) + ' – ' + short(e.end));
   const time = e.all ? '' : jam(e.time) + (e.date === e.end ? '–' + jam(e.etime) : '');
   const meta = [noWhen ? e.type : when, time || (n === 1 ? '' : n % 7 ? n + ' hari' : n / 7 + ' minggu'), now && !noWhen ? 'Sekarang' : '', e.maybe ? e.status : ''].filter(Boolean).join(' · ');
-  return `<button class="ev" data-k="${esc(e.id)}" data-do="event" data-id="${esc(e.id)}">${tile(e.type.toLowerCase(), TILE[e.type] || TILE.Acara)}<span class="body"><span class="ttl">${esc(e.title)}</span><span class="sub ${now || e.maybe ? 'hot' : ''}">${esc(meta)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`; };
-const TILE = { Stase: 'medkit-outline', Substase: 'pulse-outline', Kegiatan: 'people-outline', Acara: 'calendar-outline' };
-const tile = (cls, icon) => `<span class="tile ${cls}" aria-hidden="true">${ico(icon)}</span>`;
+  return `<button class="ev" data-k="${esc(e.id)}" data-do="event" data-id="${esc(e.id)}">${tile(e.title, e.type)}<span class="body"><span class="ttl">${esc(e.title)}</span><span class="sub ${now || e.maybe ? 'hot' : ''}">${esc(meta)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`; };
 const box = (msg, btn, act) => `<div class="note"><p>${esc(msg)}</p>${btn ? `<button data-do="${act}">${btn}</button>` : ''}</div>`;
 const calOk = () => ['ok', 'stale', 'old'].includes(S.cal);
 const calBox = () => S.cal === 'wait' ? '<p class="empty">Memuat Google Calendar…</p>' : ['ok', 'stale'].includes(S.cal) ? '' : box(calMsg(S.cal), needLogin(S.cal) ? 'Masuk dengan Google' : S.cal === 'setup' || S.calErr === 'setup' ? '' : 'Coba lagi', needLogin(S.cal) ? 'login' : 'reload');
+
+const mb = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const bahan = (evs, T) => {
+  const can = C.files.allowed() && !['izin', 'login', 'denied', 'scope'].includes(S.fs), G = new Map();
+  for (const e of evs) { const n = e.title.replace(/\s*\([^)]*\)$/, ''); if (e.type.endsWith('tase') && e.end >= T && !/^belum ditentukan/i.test(n) && !G.has(n)) G.set(n, e); }
+  // Stase yang sedang berjalan terbuka sejak awal, begitu jadwal sudah dimuat.
+  if (!S.open && G.size) S.open = new Set([...G].filter(([, e]) => e.date <= T).map(([n]) => n).slice(0, 1));
+  const opened = S.open || new Set();
+  for (const f of [...S.files, ...S.up]) if (f.stase !== 'Umum' && !G.has(f.stase)) G.set(f.stase, null);
+  G.set('Umum', null);
+  const fileRow = (f) => { const [, icon, color] = FILE.find(([re]) => re.test(f.mime));
+    return `<div class="ev file" data-k="${esc(f.id)}"><a class="body" ${f.link ? `href="${esc(f.link)}" target="_blank" rel="noopener"` : ''}><span class="tile ${color}" aria-hidden="true">${tico(icon)}</span><span><span class="ttl">${esc(f.name)}</span>${f.size ? `<span class="sub">${mb(f.size)}</span>` : ''}</span></a>${can ? `<button class="x" data-do="delfile" data-id="${esc(f.id)}" aria-label="Hapus berkas: ${esc(f.name)}">${ico('trash')}</button>` : ''}</div>`; };
+  const upRow = (u) => `<div class="ev file"><span class="tile" aria-hidden="true">${tico('upload')}</span><span class="body"><span class="ttl">${esc(u.name)}</span>${u.err ? `<span class="sub bad">${esc(u.err)}</span>` : `<progress data-up="${u.id}" max="100" value="${u.pct}" aria-label="Mengunggah ${esc(u.name)}"></progress>`}</span></div>`;
+  const msg = S.fs === 'izin' ? box('Simpan bahan persiapan tiap stase di Google Drive Anda. Izinkan sekali, lalu Anda bisa mengunggah PDF, slide, atau foto.', 'Izinkan Google Drive', 'login')
+    : needLogin(S.fs) ? box('Masuk dengan Google untuk mengunggah dan memuat bahan stase.', 'Masuk dengan Google', 'login') : ['ok', 'wait'].includes(S.fs) ? '' : box(CALERR[S.fs] || 'Google Drive tidak bisa dihubungi.', 'Coba lagi', 'files');
+  return msg + (uploading() ? '<p class="foot">Biarkan aplikasi terbuka sampai unggahan selesai.</p>' : '') + '<div class="list">' + [...G].map(([n, e]) => {
+    const F = S.files.filter((f) => f.stase === n), U = S.up.filter((u) => u.stase === n), open = opened.has(n);
+    const meta = [F.length ? F.length + ' berkas' : 'Belum ada bahan', !e ? '' : e.date <= T ? 'Sekarang' : 'mulai ' + short(e.date)].filter(Boolean).join(' · ');
+    return `<div class="fold"><button class="ev" data-do="fold" data-id="${esc(n)}" aria-expanded="${open}">${n === 'Umum' ? `<span class="tile ujian" aria-hidden="true">${tico('folder')}</span>` : tile(n, e?.type || 'Stase')}<span class="body"><span class="ttl">${esc(n)}</span><span class="sub ${e && e.date <= T ? 'hot' : ''}">${esc(meta)}</span></span><span class="end">${ico('chevron-forward')}</span></button>${open ? F.map(fileRow).join('') + U.map(upRow).join('') + (can ? `<button class="ev file up" data-do="pick" data-id="${esc(n)}">${tico('upload')}Unggah bahan</button>` : '') : ''}</div>`; }).join('')
+    + '</div><p class="foot">Tersimpan di folder Planner PPDS di Google Drive Anda. Jangan unggah berkas yang memuat identitas pasien.</p>';
+};
 
 // Ganti isi, lalu gerakkan baris dari posisi lamanya.
 const paint = (el, html) => {
@@ -208,7 +270,9 @@ const render = () => {
   paint($('l-jadwal'), j);
 
   const q = $('q').value.trim().toLowerCase(), N = S.notes.filter((n) => String(n.text).toLowerCase().includes(q)).sort((a, b) => b.id.localeCompare(a.id));
-  paint($('l-catatan'), N.length ? `<div class="list">${N.map((n) => `<button class="ev" data-k="${esc(n.id)}" data-do="note" data-id="${esc(n.id)}">${tile('catatan', 'document-text-outline')}<span class="body"><span class="ttl">${esc(long(n.id))}</span><span class="sub">${esc(n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`).join('')}</div>` : S.db === 'wait' ? '<p class="empty">Memuat catatan…</p>' : S.db === 'ok' ? `<p class="empty">${q ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Tulis di Hari ini atau tekan +.'}</p>` : '');
+  paint($('l-catatan'), N.length ? `<div class="list">${N.map((n) => `<button class="ev" data-k="${esc(n.id)}" data-do="note" data-id="${esc(n.id)}">${tile(n.text, 'catatan')}<span class="body"><span class="ttl">${esc(long(n.id))}</span><span class="sub">${esc(n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text)}</span></span><span class="end">${ico('chevron-forward')}</span></button>`).join('')}</div>` : S.db === 'wait' ? '<p class="empty">Memuat catatan…</p>' : S.db === 'ok' ? `<p class="empty">${q ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Tulis di Hari ini atau tekan +.'}</p>` : '');
+
+  if (S.tab === 'bahan') paint($('l-bahan'), bahan(evs, T));
 
   const ta = $('today'); ta.disabled = S.db !== 'ok';
   if (S.db === 'ok' && !noteTimer && document.activeElement !== ta) { noteDay = T; if (ta.value !== noteOf(T)) ta.value = noteOf(T); }
@@ -312,10 +376,10 @@ let toastTimer;
 const toast = (msg, back) => { const t = $('toast'), b = t.querySelector('button'); t.firstChild.textContent = msg; b.hidden = !back; b.onclick = () => { t.classList.remove('show'); back?.(); }; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), back || msg.length > 40 ? 6000 : 2200); };
 
 /* ---------- Navigasi dan ketukan ---------- */
-const HASH = { hari: 'hari-ini', tugas: 'tugas', jadwal: 'jadwal', catatan: 'catatan' };
+const HASH = { hari: 'hari-ini', tugas: 'tugas', jadwal: 'jadwal', bahan: 'bahan', catatan: 'catatan' };
 const show = (tab) => { const same = S.tab === tab; S.tab = tab;
   for (const k in HASH) { const v = $('v-' + k); v.hidden = k !== tab; if (k === tab && !same) { v.classList.remove('in'); void v.offsetWidth; v.classList.add('in'); } }
-  for (const b of document.querySelectorAll('[data-tab]')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); render(); };
+  for (const b of document.querySelectorAll('[data-tab]')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); render(); if (tab === 'bahan' && !same && mcp && Date.now() - S.fAt > 6e4) loadFiles(); };
 const route = () => show(Object.keys(HASH).find((k) => '#' + HASH[k] === location.hash) || 'hari');
 addEventListener('hashchange', route);
 document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === S.tab) $('v-' + S.tab).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); else location.hash = HASH[b.dataset.tab]; };
@@ -330,9 +394,10 @@ document.querySelector('main').addEventListener('click', (e) => {
   ({ toggle: () => t && toggle(t), task: () => t && openTask(t), deltask: () => t && removeTask(t), event: () => { const v = S.events.find((x) => x.id === id); v && openEvent(v); },
     note: () => openSheet('catatan', { id, text: noteOf(id) }, { 'n-date': id, ntext: noteOf(id) }), tojadwal: () => { location.hash = HASH.jadwal; }, past: () => { S.past = !S.past; render(); },
     login: () => { flush(); C.login(); }, logout: async () => { if (await ask('Isi planner di perangkat ini dihapus. Salinannya tetap ada di Google Drive Anda.', 'Keluar')) { await flush(); if (!(await C.logout())) toast('Belum bisa keluar, karena data belum tersinkron. Periksa koneksi.'); } },
+    fold: () => { S.open ||= new Set(); S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); }, pick: () => pick(id), files: () => loadFiles(), delfile: () => { const f = S.files.find((x) => x.id === id); f && removeFile(f); },
     reload: () => loadCal(), retry: async () => { if (await loadCal()) pending().forEach((t) => sync(t)); else toast(calMsg(S.cal)); } })[b.dataset.do]?.();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); return; } render(); if (!cur && C.renew()) return; if (mcp && Date.now() - S.calAt > 3e5) loadCal(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); return; } render(); if (!cur && !uploading() && Date.now() - picking > 3e5 && C.renew()) return; if (mcp && Date.now() - S.calAt > 3e5) loadCal(); });
 setInterval(render, 6e4);
 
 /* ---------- Mulai ---------- */

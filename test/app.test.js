@@ -4,10 +4,10 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const ROOT = path.join(__dirname, '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const day = (id, summary, x, y) => ({ id, summary, description: 'Status: Terjadwal\nKode: ' + id, start: { date: x }, end: { date: y }, organizer: { self: true }, eventType: 'default', status: 'confirmed' });
 
-const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '2027-01-04', '2027-02-15'), day('a2', 'Substase: Pulmonologi', '2027-01-04', '2027-01-16')], file: null, logins: [], calls: [], bodies: [], deny: false, n: 0 };
+const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '2027-01-04', '2027-02-15'), day('a2', 'Substase: Pulmonologi', '2027-01-04', '2027-01-16')], file: null, logins: [], calls: [], bodies: [], deny: false, n: 0, drive: [] };
   g.attach = async (ctx) => {
     await ctx.route('https://accounts.google.com/**', (r) => { const q = new URL(r.request().url()).searchParams; g.logins.push(Object.fromEntries(q));
-      const h = new URLSearchParams(g.deny ? { error: 'access_denied', state: q.get('state') } : { access_token: 'tok' + g.logins.length, expires_in: '3600', scope: q.get('scope'), state: q.get('state') });
+      const h = new URLSearchParams(g.deny ? { error: 'access_denied', state: q.get('state') } : { access_token: 'tok' + g.logins.length, expires_in: '3600', scope: g.noFiles ? q.get('scope').replace(/ \S*drive\.file/, '') : q.get('scope'), state: q.get('state') });
       return r.fulfill({ status: 302, headers: { location: q.get('redirect_uri') + '#' + h } }); });
     await ctx.route('https://www.googleapis.com/**', async (r) => { const q = r.request(), u = new URL(q.url()), m = q.method(), b = q.postDataJSON?.bind(q); g.calls.push(m + ' ' + u.pathname);
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -22,6 +22,12 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
         if (m === 'POST') { const e = { id: 'new' + ++g.n, organizer: { self: true }, ...clean(body) }; g.events.push(e); return json(e); }
         const e = g.events.find((x) => x.id === id); Object.assign(e, clean(body)); return json(e);
       }
+      // Berkas bahan: daftar, folder, unggahan dua langkah, dan pindah ke Sampah.
+      if (u.searchParams.get('uploadType') === 'resumable') { g.pend = b(); return r.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'Location', location: 'https://www.googleapis.com/upload/sesi' } }); }
+      if (u.pathname === '/upload/sesi') { if (g.failPut) return json({}, 500); g.drive.push({ id: 'b' + ++g.n, mimeType: 'application/pdf', size: '2400000', webViewLink: 'https://drive.google.com/file/d/b' + g.n, ...g.pend }); return json({ id: 'b' + g.n }); }
+      if (m === 'POST' && b().mimeType) { const d = { id: 'd' + ++g.n, ...b() }; g.drive.push(d); return json(d); }
+      if (m === 'PATCH' && !u.pathname.startsWith('/upload/')) { a.deepEqual(b(), { trashed: true }); g.drive = g.drive.filter((x) => x.id !== id); return json({}); }
+      if (m === 'GET' && u.searchParams.get('q') === 'trashed=false') return json({ files: g.drive });
       if (u.pathname.startsWith('/upload/')) { g.file = q.postData(); return json({ id: 'f' }); }
       if (m === 'POST') { a.deepEqual(b().parents, ['appDataFolder']); g.file = ''; return json({ id: 'f' }); }
       if (u.searchParams.get('alt') === 'media') return r.fulfill({ status: 200, headers: cors, body: g.file });
@@ -68,6 +74,19 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
     g.deny = false; await p.click('#l-jadwal [data-do=login]'); await W(p, 1000); await p.click('[data-do=logout]'); await W(p, 400); await p.click('#ask-yes'); await W(p, 1200); a.equal(await p.evaluate(() => localStorage.getItem('planner.docs')), null); a.match(g.file, /Isi logbook/);
     console.log('masuk, sinkron, jadwal, sesi, keluar: lolos'); })();
 
+  const bahan = (async () => { const g = google(); g.noFiles = true; const p = await device(g), pdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    const unggah = async (stase, files) => { const [c] = await Promise.all([p.waitForEvent('filechooser'), p.click(`[data-do=pick][data-id="${stase}"]`)]); await c.setFiles(files); await W(p, 1000); };
+    await p.click('#card [data-do=login]'); await W(p, 800); await p.click('[data-tab=bahan]'); await W(p, 300);
+    a.match(await text(p, '#l-bahan'), /Izinkan Google Drive/); a.equal(await p.$('[data-do=pick]'), null); a.match(await text(p, '#l-bahan'), /IPD \+ Geriatri.*Sekarang.*Pulmonologi.*Umum/);
+    g.noFiles = false; await p.click('#l-bahan [data-do=login]'); await W(p, 1000); a(p.url().endsWith('#bahan'));
+    await unggah('IPD + Geriatri', [pdf('Modul DM.pdf'), pdf('<b>Sepsis</b>.pdf')]);
+    a.deepEqual(g.drive.map((f) => f.name), ['Planner PPDS', 'IPD + Geriatri', 'Modul DM.pdf', '<b>Sepsis</b>.pdf']); a.deepEqual(g.drive.slice(1).map((f) => f.parents[0]), [g.drive[0].id, g.drive[1].id, g.drive[1].id]);
+    a.match(await text(p, '#l-bahan'), /2 berkas.*Modul DM\.pdf2,4 MB.*<b>Sepsis/); a.equal(await p.getAttribute('.file a', 'href'), g.drive[2].webViewLink);
+    await p.click('[data-do=fold][data-id=Umum]'); await unggah('Umum', [pdf('Jadwal.pdf')]); a.equal(g.drive.filter((f) => f.name === 'Planner PPDS').length, 1);
+    await p.click('[aria-label="Hapus berkas: Modul DM.pdf"]'); await W(p, 300); await p.click('#ask-yes'); await W(p, 700); a(!/Modul DM/.test(await text(p, '#l-bahan'))); a(!g.drive.some((f) => f.name === 'Modul DM.pdf'));
+    g.failPut = true; await unggah('Umum', [pdf('Gagal.pdf')]); a.match(await text(p, '#l-bahan'), /Gagal\.pdf.*Google sedang tidak menjawab/); a.equal(await p.$('progress'), null);
+    console.log('bahan stase: lolos'); })();
+
   const other = (async () => { const g = google(), p = await device(g, { extraHTTPHeaders: { 'x-no-id': '1' } }); a.match(await text(p, '#card'), /belum diatur/);
     const h = google(), q = await device(h); h.fail = [403, 'accessNotConfigured']; await q.click('#card [data-do=login]'); await W(q, 1000); a.match(await text(q, '#card'), /belum aktif/); a.match(await text(q, '#warn'), /belum tersinkron/);
     // berkas Drive rusak tidak ditimpa
@@ -75,5 +94,5 @@ const google = () => { const g = { events: [day('a1', 'Stase: IPD + Geriatri', '
     // token dari alamat yang tidak diminta ditolak
     const z = await device(google()); await z.goto(URL0 + '#access_token=x&expires_in=3600&state=palsu'); await z.reload(); await W(z, 400); a.equal(await z.evaluate(() => localStorage.getItem('planner.token')), null);
     console.log('kondisi gagal: lolos'); })();
-  await Promise.all([main, other]); a.deepEqual(errs, []); await b.close(); server.close(); console.log('semua lolos');
+  await Promise.all([main, bahan, other]); a.deepEqual(errs, []); await b.close(); server.close(); console.log('semua lolos');
 })().catch((e) => { console.error(e); process.exit(1); });

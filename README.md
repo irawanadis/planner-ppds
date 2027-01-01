@@ -6,7 +6,7 @@ Aplikasi: https://irawanadis.github.io/planner-ppds/
 
 ## Di mana data disimpan
 
-Repositori ini hanya berisi kode. Tugas dan catatan disimpan di peramban, lalu disinkronkan ke folder aplikasi yang tersembunyi di Google Drive pemakainya. Jadwal dan pengingat ada di Google Calendar. Tidak ada server lain.
+Repositori ini hanya berisi kode. Tugas dan catatan disimpan di peramban, lalu disinkronkan ke folder aplikasi yang tersembunyi di Google Drive pemakainya. Jadwal dan pengingat ada di Google Calendar. Bahan stase ada di folder `Planner PPDS` di Google Drive, satu subfolder per stase. Tidak ada server lain.
 
 Jangan tulis nama atau nomor rekam medis pasien.
 
@@ -36,4 +36,4 @@ Buka alamat aplikasi di Safari, tekan Bagikan, lalu Tambah ke Layar Utama. Di An
 
 Uji: `npm i --no-save playwright && npx playwright install chromium && node test/app.test.js`
 
-Tampilannya mengikuti [Modul Tahap 2](https://github.com/irawanadis/modul-tahap-2). Ikon berasal dari [Ionicons](https://ionic.io/ionicons) (lisensi MIT). Huruf: Schibsted Grotesk dan Inter (SIL OFL 1.1, lisensinya di `fonts/`).
+Tampilannya mengikuti [Modul Tahap 2](https://github.com/irawanadis/modul-tahap-2). Ikon berasal dari [Ionicons](https://ionic.io/ionicons) dan [Tabler Icons](https://tabler.io/icons) (lisensi MIT). Huruf: Schibsted Grotesk dan Inter (SIL OFL 1.1, lisensinya di `fonts/`).
